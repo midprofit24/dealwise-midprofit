@@ -1,0 +1,127 @@
+Oto kompletna instrukcja implementacji podpisu elektronicznego jako zmiennej szablonu:
+
+Instrukcja implementacji podpisu elektronicznego
+1. Struktura danych (Schema/Database)
+Każdy podpis składa się z 3 pól:
+
+// Dla każdego typu podpisu potrzebujesz:
+signature: text("signature")        // Base64 Data URL obrazu PNG
+signatureAt: timestamp("signature_at")  // Data i czas złożenia podpisu (ISO string)
+signatureName: text("signature_name")   // Imię i nazwisko podpisującego
+Format danych podpisu:
+
+signature: String w formacie data:image/png;base64,iVBORw0KGgo... (PNG Data URL)
+signatureAt: ISO timestamp, np. 2025-12-21T16:30:00.000Z
+signatureName: Tekst, np. "Jan Kowalski"
+2. Komponent SignaturePad (Frontend)
+Plik: client/src/components/ui/signature-pad.tsx
+
+Technologia: Czysty HTML5 Canvas (bez dodatkowych bibliotek)
+
+Kluczowe parametry canvas:
+
+// Rozmiar wizualny canvas (CSS)
+className="w-full h-48"  // szerokość 100%, wysokość 192px (12rem)
+// Inicjalizacja wysokiej rozdzielczości (Retina)
+canvas.width = rect.width * window.devicePixelRatio;
+canvas.height = rect.height * window.devicePixelRatio;
+ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+// Parametry rysowania
+ctx.fillStyle = "#ffffff";     // Białe tło
+ctx.strokeStyle = "#000000";   // Czarny kolor pisaka
+ctx.lineWidth = 2;             // Grubość linii 2px
+ctx.lineCap = "round";         // Zaokrąglone końce linii
+ctx.lineJoin = "round";        // Zaokrąglone łączenia linii
+Eksport podpisu:
+
+const signatureData = canvas.toDataURL("image/png");  // Zwraca base64 PNG
+const signatureDate = new Date().toISOString();
+Obsługiwane zdarzenia (mysz + dotyk):
+
+onMouseDown / onTouchStart → rozpoczęcie rysowania
+onMouseMove / onTouchMove → rysowanie linii
+onMouseUp / onMouseLeave / onTouchEnd → zakończenie rysowania
+Ważne dla mobilnych: style={{ touchAction: "none" }} + className="touch-none" zapobiega scrollowaniu podczas podpisywania.
+
+3. Wyświetlanie podpisu w PDF (jsPDF)
+Biblioteka: jspdf + jspdf-autotable
+
+Rozmiary obrazu podpisu w PDF:
+
+// Podpis zlecenia (większy)
+this.doc.addImage(signature, 'PNG', x, y, 30, 15);  // 30mm × 15mm
+// Podpisy końcowe (klient/mechanik - mniejsze)
+this.doc.addImage(signature, 'PNG', x, y, 25, 12);  // 25mm × 12mm
+Wzorzec użycia:
+
+if (signature) {
+  try {
+    this.doc.addImage(signature, 'PNG', x, y, width, height);
+  } catch {
+    // Obsługa błędu gdy podpis niedostępny
+  }
+  if (signatureDate) {
+    this.text(`Data: ${formatDateTime(signatureDate)}`, x + offsetX, y + offsetY);
+  }
+  if (signatureName) {
+    this.text(`Imię i nazwisko: ${signatureName}`, x + offsetX, y + offsetY2);
+  }
+} else {
+  // Placeholder gdy brak podpisu
+  this.text('(brak podpisu)', x, y);
+}
+4. Adaptacja jako zmienna szablonu
+W Twojej drugiej aplikacji, gdzie podpis jest zmienną szablonu, potrzebujesz:
+
+A) Definiowanie zmiennej w edytorze szablonów:
+
+// Typ zmiennej szablonu
+interface TemplateVariable {
+  type: 'text' | 'date' | 'number' | 'signature';  // Dodaj typ 'signature'
+  key: string;           // np. "client_signature"
+  label: string;         // np. "Podpis klienta"
+  required: boolean;
+}
+B) Podczas wypełniania szablonu:
+
+// Wartość zmiennej podpisu
+interface SignatureValue {
+  signature: string;       // Base64 PNG
+  signatureAt: string;     // ISO timestamp
+  signatureName: string;   // Imię i nazwisko
+}
+C) Renderowanie w szablonie (placeholder):
+
+{{signature:client_signature}}
+→ Zamieniasz na obraz PNG + datę + imię
+
+D) Modal podpisu uruchamiany na żądanie:
+
+<Button onClick={() => setShowSignaturePad(true)}>
+  Złóż podpis
+</Button>
+<SignaturePad
+  isOpen={showSignaturePad}
+  onClose={() => setShowSignaturePad(false)}
+  onSave={(data, date) => {
+    setSignatureValue({
+      signature: data,
+      signatureAt: date,
+      signatureName: currentUserName
+    });
+  }}
+  title="Podpis klienta"
+/>
+5. Podsumowanie techniczne
+Element	Wartość
+Biblioteka canvas	Natywny HTML5 Canvas
+Biblioteka PDF	jspdf + jspdf-autotable
+Format zapisu	PNG Base64 Data URL
+Rozmiar canvas CSS	w-full h-48 (100% × 192px)
+Rozmiar podpisu w PDF	25-30mm × 12-15mm
+Grubość linii	2px
+Kolor linii	#000000 (czarny)
+Tło	#ffffff (białe)
+Obsługa Retina	Tak (devicePixelRatio)
+Obsługa dotyku	Tak (TouchEvents)
+Czy potrzebujesz, żebym przygotował gotowy do skopiowania kod komponentu lub dodatkowe szczegóły?
